@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Sparkles, Upload, FileText, Target, TrendingUp, BookOpen, 
   CheckCircle2, XCircle, ChevronRight, LogOut, User, Clock,
-  Zap, AlertCircle
+  Zap, AlertCircle, Type
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,6 +13,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/lib/auth-context';
 import { analyzeResume, jobRoles, type AnalysisResult } from '@/lib/skill-analyzer';
+import PDFUpload from '@/components/pdf-upload';
 import {
   RadialBarChart,
   RadialBar,
@@ -50,6 +51,7 @@ export default function Dashboard() {
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [step, setStep] = useState<'input' | 'results'>('input');
+  const [inputMode, setInputMode] = useState<'upload' | 'paste'>('upload');
 
   const handleAnalyze = async () => {
     if (!resumeText.trim() || !selectedRole) return;
@@ -140,34 +142,97 @@ export default function Dashboard() {
               <div className="grid lg:grid-cols-2 gap-8">
                 <Card className="glass-strong border-border/30">
                   <CardHeader>
-                    <CardTitle className="font-display flex items-center gap-2">
-                      <FileText className="w-5 h-5 text-primary" />
-                      Your Resume
-                    </CardTitle>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="font-display flex items-center gap-2">
+                        <FileText className="w-5 h-5 text-primary" />
+                        Your Resume
+                      </CardTitle>
+                      <div className="flex items-center gap-1 p-1 rounded-lg bg-secondary/50">
+                        <button
+                          onClick={() => setInputMode('upload')}
+                          data-testid="button-mode-upload"
+                          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 ${
+                            inputMode === 'upload' 
+                              ? 'bg-primary text-white' 
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          Upload
+                        </button>
+                        <button
+                          onClick={() => setInputMode('paste')}
+                          data-testid="button-mode-paste"
+                          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 ${
+                            inputMode === 'paste' 
+                              ? 'bg-primary text-white' 
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Type className="w-3.5 h-3.5" />
+                          Paste
+                        </button>
+                      </div>
+                    </div>
                   </CardHeader>
                   <CardContent>
-                    <Textarea
-                      data-testid="textarea-resume"
-                      placeholder="Paste your resume text here..."
-                      value={resumeText}
-                      onChange={(e) => setResumeText(e.target.value)}
-                      className="min-h-[300px] bg-secondary/30 border-border/50 resize-none"
-                    />
-                    <div className="flex items-center justify-between mt-4">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleUseSample}
-                        data-testid="button-sample"
-                        className="text-muted-foreground"
-                      >
-                        <Upload className="w-4 h-4 mr-2" />
-                        Use Sample Resume
-                      </Button>
-                      <span className="text-xs text-muted-foreground">
-                        {resumeText.length} characters
-                      </span>
-                    </div>
+                    {inputMode === 'upload' ? (
+                      <div className="space-y-4">
+                        <PDFUpload onTextExtracted={(text) => setResumeText(text)} />
+                        {resumeText && (
+                          <div className="p-4 rounded-xl bg-secondary/30 border border-border/50">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-sm font-medium text-accent flex items-center gap-2">
+                                <CheckCircle2 className="w-4 h-4" />
+                                Text Extracted
+                              </span>
+                              <span className="text-xs text-muted-foreground">
+                                {resumeText.length} characters
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground line-clamp-3">
+                              {resumeText.substring(0, 200)}...
+                            </p>
+                          </div>
+                        )}
+                        <div className="flex justify-center">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={handleUseSample}
+                            data-testid="button-sample-upload"
+                            className="text-muted-foreground text-xs"
+                          >
+                            Or use sample resume
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <Textarea
+                          data-testid="textarea-resume"
+                          placeholder="Paste your resume text here..."
+                          value={resumeText}
+                          onChange={(e) => setResumeText(e.target.value)}
+                          className="min-h-[300px] bg-secondary/30 border-border/50 resize-none"
+                        />
+                        <div className="flex items-center justify-between mt-4">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleUseSample}
+                            data-testid="button-sample"
+                            className="text-muted-foreground"
+                          >
+                            <Upload className="w-4 h-4 mr-2" />
+                            Use Sample Resume
+                          </Button>
+                          <span className="text-xs text-muted-foreground">
+                            {resumeText.length} characters
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </CardContent>
                 </Card>
 
