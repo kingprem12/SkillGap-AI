@@ -1,10 +1,11 @@
+// Dashboard imports
 import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Sparkles, Upload, FileText, Target, TrendingUp, BookOpen, 
   CheckCircle2, XCircle, ChevronRight, LogOut, User, Clock,
-  Zap, AlertCircle, Type
+  Zap, AlertCircle, Type, MonitorPlay, PlayCircle, ExternalLink, Briefcase, CheckCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -14,6 +15,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/lib/auth-context';
 import { analyzeResume, jobRoles, type AnalysisResult } from '@/lib/skill-analyzer';
 import PDFUpload from '@/components/pdf-upload';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   RadialBarChart,
   RadialBar,
@@ -27,6 +36,25 @@ import {
   PolarAngleAxis,
   PolarRadiusAxis,
 } from 'recharts';
+import { Award, DollarSign } from 'lucide-react';
+
+const getResourceIcon = (type: string) => {
+  switch (type) {
+    case 'course': return <MonitorPlay className="w-4 h-4" />;
+    case 'video': return <PlayCircle className="w-4 h-4" />;
+    case 'docs': return <FileText className="w-4 h-4" />;
+    default: return <ExternalLink className="w-4 h-4" />;
+  }
+};
+
+const getPriorityColor = (priority: string) => {
+  switch (priority) {
+    case 'critical': return 'bg-red-500/10 text-red-500 border-red-500/20';
+    case 'important': return 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20';
+    case 'nice-to-have': return 'bg-blue-500/10 text-blue-500 border-blue-500/20';
+    default: return 'bg-gray-500/10 text-gray-500 border-gray-500/20';
+  }
+};
 
 const sampleResume = `John Doe
 Software Developer | john.doe@email.com
@@ -57,6 +85,24 @@ export default function Dashboard() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [step, setStep] = useState<'input' | 'results'>('input');
   const [inputMode, setInputMode] = useState<'upload' | 'paste'>('upload');
+
+  const [roadmapProgress, setRoadmapProgress] = useState<Record<string, boolean>>(() => {
+    try {
+      const saved = localStorage.getItem('roadmapProgress');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleWeekProgress = (week: number) => {
+    const newProgress = {
+      ...roadmapProgress,
+      [week]: !roadmapProgress[week]
+    };
+    setRoadmapProgress(newProgress);
+    localStorage.setItem('roadmapProgress', JSON.stringify(newProgress));
+  };
 
   const handleAnalyze = async () => {
     if (!resumeText.trim() || !selectedRole) return;
@@ -597,54 +643,147 @@ export default function Dashboard() {
 
                 <TabsContent value="roadmap">
                   <Card className="glass-strong border-border/30">
-                    <CardHeader>
+                    <CardHeader className="flex flex-row items-center justify-between">
                       <CardTitle className="font-display flex items-center gap-2">
                         <BookOpen className="w-5 h-5 text-primary" />
-                        Your Learning Roadmap
+                        Your 12-Week Learning Roadmap
                       </CardTitle>
+                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                        <span className="flex items-center gap-1">
+                          <Clock className="w-4 h-4" />
+                          ~{analysis?.roadmap.reduce((acc, curr) => acc + (curr.estimatedHours || 0), 0)} hours total
+                        </span>
+                      </div>
                     </CardHeader>
                     <CardContent>
-                      <div className="relative">
-                        <div className="absolute left-6 top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary via-accent to-primary/30" />
-                        <div className="space-y-6">
-                          {analysis?.roadmap.map((item, i) => (
-                            <motion.div
-                              key={item.week}
-                              initial={{ opacity: 0, x: -20 }}
-                              animate={{ opacity: 1, x: 0 }}
-                              transition={{ delay: i * 0.1 }}
-                              className="relative pl-16"
-                            >
-                              <div className="absolute left-3 top-1 w-7 h-7 rounded-full gradient-primary flex items-center justify-center text-sm font-bold">
-                                {item.week}
+                      <Accordion type="single" collapsible className="w-full space-y-4">
+                        {analysis?.roadmap.map((item, i) => (
+                          <AccordionItem 
+                            value={`week-${item.week}`} 
+                            key={item.week}
+                            className="bg-secondary/20 border border-border/50 rounded-xl px-4 overflow-hidden"
+                          >
+                            <AccordionTrigger className="hover:no-underline py-4">
+                              <div className="flex items-center gap-4 w-full pr-4">
+                                <div className="flex items-center gap-3">
+                                  <Checkbox 
+                                    checked={roadmapProgress[item.week]} 
+                                    onCheckedChange={() => toggleWeekProgress(item.week)}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-5 h-5 rounded-full data-[state=checked]:bg-green-500 data-[state=checked]:border-green-500"
+                                  />
+                                  <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
+                                    roadmapProgress[item.week] ? 'bg-green-500 text-white' : 'gradient-primary text-white'
+                                  }`}>
+                                    {item.week}
+                                  </div>
+                                </div>
+                                <div className="flex-1 text-left">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <h4 className={`font-display font-semibold text-lg ${roadmapProgress[item.week] ? 'line-through text-muted-foreground' : ''}`}>
+                                      {item.title}
+                                    </h4>
+                                    {item.priority && (
+                                      <Badge variant="outline" className={`${getPriorityColor(item.priority)} border text-xs capitalize`}>
+                                        {item.priority.replace('-', ' ')}
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                                    <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {item.estimatedHours}h</span>
+                                    <span>{item.skills.join(', ')}</span>
+                                  </div>
+                                </div>
                               </div>
-                              <div className="p-5 rounded-xl bg-secondary/30 hover:bg-secondary/50 transition-colors">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <Clock className="w-4 h-4 text-muted-foreground" />
-                                  <span className="text-sm text-muted-foreground">Week {item.week}</span>
-                                </div>
-                                <h4 className="font-display font-semibold text-lg mb-2">{item.title}</h4>
-                                <p className="text-sm text-muted-foreground mb-4">{item.description}</p>
-                                <div className="flex flex-wrap gap-2 mb-3">
-                                  {item.skills.map(skill => (
-                                    <span key={skill} className="px-3 py-1 rounded-full bg-primary/20 text-primary text-xs font-medium">
-                                      {skill}
-                                    </span>
-                                  ))}
-                                </div>
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                  <ChevronRight className="w-3 h-3" />
-                                  <span>{item.resources.join(' • ')}</span>
+                            </AccordionTrigger>
+                            <AccordionContent className="pb-4 pt-2">
+                              <div className="pl-14 space-y-6">
+                                <p className="text-sm text-muted-foreground">{item.description}</p>
+                                
+                                <div className="grid md:grid-cols-2 gap-6">
+                                  <div className="space-y-3">
+                                    <h5 className="font-medium text-sm flex items-center gap-2">
+                                      <BookOpen className="w-4 h-4 text-primary" />
+                                      Learning Resources
+                                    </h5>
+                                    <div className="space-y-2">
+                                      {item.resources.map((resource: any, idx: number) => (
+                                        <a 
+                                          key={idx}
+                                          href={resource.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="flex items-start gap-3 p-3 rounded-lg bg-background hover:bg-secondary/50 transition-colors border border-border/50 group"
+                                        >
+                                          <div className="mt-0.5 text-muted-foreground group-hover:text-primary transition-colors">
+                                            {getResourceIcon(resource.type)}
+                                          </div>
+                                          <div className="flex-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-sm font-medium group-hover:text-primary transition-colors line-clamp-1">
+                                                {resource.name}
+                                              </span>
+                                              <Badge variant="secondary" className="text-[10px] uppercase">
+                                                {resource.cost}
+                                              </Badge>
+                                            </div>
+                                            <span className="text-xs text-muted-foreground capitalize">{resource.type}</span>
+                                          </div>
+                                        </a>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-3">
+                                    <h5 className="font-medium text-sm flex items-center gap-2">
+                                      <Briefcase className="w-4 h-4 text-accent" />
+                                      Weekly Project
+                                    </h5>
+                                    <div className="p-4 rounded-lg bg-accent/5 border border-accent/20 h-[calc(100%-28px)]">
+                                      <h6 className="font-medium text-sm mb-2">{item.project?.name || 'Integration Project'}</h6>
+                                      <p className="text-sm text-muted-foreground">
+                                        {item.project?.description || 'Build a small application applying the concepts learned this week.'}
+                                      </p>
+                                      {roadmapProgress[item.week] && (
+                                        <div className="mt-4 flex items-center gap-2 text-sm text-green-500 font-medium">
+                                          <CheckCircle className="w-4 h-4" />
+                                          Completed
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
                                 </div>
                               </div>
-                            </motion.div>
-                          ))}
-                        </div>
-                      </div>
+                            </AccordionContent>
+                          </AccordionItem>
+                        ))}
+                      </Accordion>
+
                       {analysis?.roadmap.length === 0 && (
-                        <div className="text-center py-8 text-accent">
+                        <div className="text-center py-12 text-accent bg-secondary/20 rounded-xl border border-border/50 mt-4">
                           <CheckCircle2 className="w-12 h-12 mx-auto mb-3" />
-                          <p className="font-medium">You're already well-prepared for this role!</p>
+                          <p className="font-medium text-lg">You're already well-prepared for this role!</p>
+                          <p className="text-sm text-muted-foreground mt-2">Focus on building projects to showcase your skills.</p>
+                        </div>
+                      )}
+
+                      {analysis?.certifications && analysis.certifications.length > 0 && (
+                        <div className="mt-8 pt-8 border-t border-border/50">
+                          <h4 className="font-display font-semibold text-lg mb-4 flex items-center gap-2">
+                            <Award className="w-5 h-5 text-yellow-500" />
+                            Recommended Certifications
+                          </h4>
+                          <div className="grid sm:grid-cols-2 gap-4">
+                            {analysis.certifications.map((cert, idx) => (
+                              <div key={idx} className="p-4 rounded-xl bg-secondary/30 border border-border/50 flex items-start gap-3">
+                                <Award className="w-5 h-5 text-yellow-500 shrink-0 mt-0.5" />
+                                <div>
+                                  <p className="font-medium text-sm">{cert}</p>
+                                  <p className="text-xs text-muted-foreground mt-1">Highly valued for {jobRoles.find(r => r.id === selectedRole)?.name} roles</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </CardContent>

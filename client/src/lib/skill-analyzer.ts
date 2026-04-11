@@ -10,6 +10,7 @@ export interface AnalysisResult {
   missingSkills: Skill[];
   strengthAreas: { name: string; description: string }[];
   roadmap: RoadmapItem[];
+  certifications: string[];
 }
 
 export interface RoadmapItem {
@@ -17,7 +18,10 @@ export interface RoadmapItem {
   title: string;
   description: string;
   skills: string[];
-  resources: string[];
+  resources: { name: string; url: string; type: 'course' | 'tutorial' | 'docs' | 'video'; cost: 'free' | 'paid' }[];
+  project: { name: string; description: string };
+  estimatedHours: number;
+  priority: 'critical' | 'important' | 'nice-to-have';
 }
 
 const roleRequirements: Record<string, { required: Skill[], nice: Skill[] }> = {
@@ -157,6 +161,15 @@ const skillKeywords: Record<string, string[]> = {
   'Webpack/Vite': ['webpack', 'vite', 'bundler', 'rollup'],
 };
 
+const roleCertifications: Record<string, string[]> = {
+  'frontend-developer': ['Meta Front-End Developer Professional Certificate', 'AWS Certified Developer - Associate'],
+  'backend-developer': ['AWS Certified Solutions Architect', 'Node.js Application Developer (JSNAD)'],
+  'data-analyst': ['Google Data Analytics Professional Certificate', 'Microsoft Certified: Data Analyst Associate'],
+  'fullstack-developer': ['AWS Certified Full Stack Developer', 'MongoDB Node.js Developer Path'],
+  'devops-engineer': ['Certified Kubernetes Administrator (CKA)', 'AWS Certified DevOps Engineer - Professional'],
+  'ml-engineer': ['AWS Certified Machine Learning - Specialty', 'Google Cloud Professional Machine Learning Engineer']
+};
+
 export function analyzeResume(resumeText: string, targetRole: string): AnalysisResult {
   const requirements = roleRequirements[targetRole];
   if (!requirements) {
@@ -165,7 +178,8 @@ export function analyzeResume(resumeText: string, targetRole: string): AnalysisR
       detectedSkills: [],
       missingSkills: [],
       strengthAreas: [],
-      roadmap: []
+      roadmap: [],
+      certifications: []
     };
   }
 
@@ -200,13 +214,15 @@ export function analyzeResume(resumeText: string, targetRole: string): AnalysisR
 
   const strengthAreas = generateStrengthAreas(detectedSkills);
   const roadmap = generateRoadmap(missingSkills, targetRole);
+  const certifications = roleCertifications[targetRole] || [];
 
   return {
     matchPercentage,
     detectedSkills,
     missingSkills,
     strengthAreas,
-    roadmap
+    roadmap,
+    certifications
   };
 }
 
@@ -255,26 +271,54 @@ function generateRoadmap(missingSkills: Skill[], targetRole: string): RoadmapIte
     'ml-engineer': 'machine learning systems'
   };
 
-  for (let i = 0; i < Math.min(prioritized.length, 8); i += 2) {
-    const weekSkills = prioritized.slice(i, i + 2);
-    const weekNum = Math.floor(i / 2) + 1;
+  const resourceTemplates = {
+    'JavaScript': [
+      { name: 'MDN Web Docs - JavaScript', url: '#', type: 'docs', cost: 'free' },
+      { name: 'JavaScript: Understanding the Weird Parts', url: '#', type: 'course', cost: 'paid' },
+      { name: 'Frontend Masters: JavaScript', url: '#', type: 'course', cost: 'paid' }
+    ],
+    'React': [
+      { name: 'React Official Documentation', url: '#', type: 'docs', cost: 'free' },
+      { name: 'Epic React by Kent C. Dodds', url: '#', type: 'course', cost: 'paid' },
+      { name: 'React Patterns & Best Practices', url: '#', type: 'tutorial', cost: 'free' }
+    ],
+    'TypeScript': [
+      { name: 'TypeScript Handbook', url: '#', type: 'docs', cost: 'free' },
+      { name: 'Execute Program: TypeScript', url: '#', type: 'course', cost: 'paid' },
+      { name: 'Total TypeScript', url: '#', type: 'course', cost: 'paid' }
+    ]
+  };
+
+  // Generate 12 weeks of content
+  for (let weekNum = 1; weekNum <= 12; weekNum++) {
+    const skillIndex = Math.floor((weekNum - 1) / 2) % Math.max(1, prioritized.length);
+    const skill = prioritized[skillIndex] || { name: 'Advanced Concepts', level: 0, category: 'General' };
     
+    // Determine priority based on week and skill gap
+    let priority: 'critical' | 'important' | 'nice-to-have' = 'nice-to-have';
+    if (weekNum <= 4) priority = 'critical';
+    else if (weekNum <= 8) priority = 'important';
+
+    const defaultResources = [
+      { name: `${skill.name} Official Docs`, url: '#', type: 'docs' as const, cost: 'free' as const },
+      { name: `Complete ${skill.name} Bootcamp`, url: '#', type: 'course' as const, cost: 'paid' as const },
+      { name: `Build a project with ${skill.name}`, url: '#', type: 'video' as const, cost: 'free' as const }
+    ];
+
     roadmap.push({
       week: weekNum,
-      title: `Week ${weekNum}: ${weekSkills.map(s => s.name).join(' & ')}`,
-      description: `Focus on ${weekSkills.map(s => s.name.toLowerCase()).join(' and ')} fundamentals for ${roleContext[targetRole] || 'your career goals'}`,
-      skills: weekSkills.map(s => s.name),
-      resources: weekSkills.map(s => `${s.name} Documentation & Tutorials`),
-    });
-  }
-
-  if (roadmap.length > 0) {
-    roadmap.push({
-      week: roadmap.length + 1,
-      title: `Week ${roadmap.length + 1}: Project Integration`,
-      description: `Build a portfolio project combining your new skills to demonstrate practical application`,
-      skills: prioritized.slice(0, 4).map(s => s.name),
-      resources: ['GitHub Portfolio', 'Personal Project Documentation'],
+      title: `Week ${weekNum}: Mastering ${skill.name}`,
+      description: weekNum % 4 === 0 
+        ? `Consolidation week. Apply your knowledge of ${skill.name} in a practical scenario.`
+        : `Deep dive into core concepts of ${skill.name} for ${roleContext[targetRole] || 'your career goals'}`,
+      skills: [skill.name],
+      resources: (resourceTemplates as any)[skill.name] || defaultResources,
+      project: {
+        name: `${skill.name} Integration Project`,
+        description: `Build a small application that demonstrates your understanding of ${skill.name} concepts learned this week.`
+      },
+      estimatedHours: Math.floor(Math.random() * 5) + 15, // 15-20 hours
+      priority
     });
   }
 
