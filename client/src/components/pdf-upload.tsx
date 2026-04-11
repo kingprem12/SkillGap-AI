@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Upload, FileText, X, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Upload, FileText, X, Loader2, CheckCircle2, AlertCircle, FileWarning } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
 import { extractTextFromPDF } from '@/lib/pdf-parser';
 
 interface PDFUploadProps {
@@ -13,32 +14,35 @@ export default function PDFUpload({ onTextExtracted }: PDFUploadProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showFallback, setShowFallback] = useState(false);
+  const [manualText, setManualText] = useState('');
 
   const processFile = async (file: File) => {
     if (file.type !== 'application/pdf') {
-      setError('Please upload a PDF file');
+      setError('Please upload a valid PDF file.');
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      setError('File size must be less than 10MB');
+      setError('File size must be less than 10MB.');
       return;
     }
 
     setIsProcessing(true);
     setError(null);
     setFileName(file.name);
+    setShowFallback(false);
 
     try {
       const text = await extractTextFromPDF(file);
-      if (text.trim().length < 50) {
-        setError('Could not extract enough text. Try a different PDF or paste manually.');
-        return;
+      if (!text || text.trim().length < 50) {
+        throw new Error('Insufficient text extracted. The PDF might be scanned or image-based.');
       }
       onTextExtracted(text);
-    } catch (err) {
+    } catch (err: any) {
       console.error('PDF parsing error:', err);
-      setError('Failed to parse PDF. Try pasting your resume text instead.');
+      setError(err.message || 'Failed to parse PDF document.');
+      setShowFallback(true);
     } finally {
       setIsProcessing(false);
     }
@@ -69,6 +73,16 @@ export default function PDFUpload({ onTextExtracted }: PDFUploadProps) {
   const clearFile = () => {
     setFileName(null);
     setError(null);
+    setShowFallback(false);
+    setManualText('');
+  };
+
+  const handleManualSubmit = () => {
+    if (manualText.trim().length < 50) {
+      setError('Please paste at least a few sentences of your resume.');
+      return;
+    }
+    onTextExtracted(manualText);
   };
 
   return (
@@ -143,41 +157,77 @@ export default function PDFUpload({ onTextExtracted }: PDFUploadProps) {
             exit={{ opacity: 0 }}
             className={`
               border-2 rounded-xl p-6
-              ${error ? 'border-destructive/30 bg-destructive/5' : 'border-accent/30 bg-accent/5'}
+              ${error ? 'border-border/50 bg-secondary/30' : 'border-accent/30 bg-accent/5'}
             `}
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className={`
-                  w-10 h-10 rounded-lg flex items-center justify-center
-                  ${error ? 'bg-destructive/20' : 'bg-accent/20'}
-                `}>
-                  {error ? (
-                    <AlertCircle className="w-5 h-5 text-destructive" />
-                  ) : (
-                    <CheckCircle2 className="w-5 h-5 text-accent" />
-                  )}
-                </div>
-                <div>
-                  <p className="font-medium text-sm flex items-center gap-2">
-                    <FileText className="w-4 h-4" />
-                    {fileName}
-                  </p>
-                  <p className={`text-xs ${error ? 'text-destructive' : 'text-accent'}`}>
-                    {error || 'Text extracted successfully'}
-                  </p>
-                </div>
+            <div className="flex items-start gap-4">
+              <div className={`
+                w-10 h-10 rounded-lg flex flex-shrink-0 items-center justify-center
+                ${error ? 'bg-destructive/20' : 'bg-accent/20'}
+              `}>
+                {error ? (
+                  <AlertCircle className="w-5 h-5 text-destructive" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5 text-accent" />
+                )}
               </div>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={clearFile}
-                className="text-muted-foreground hover:text-foreground"
-                data-testid="button-clear-pdf"
-              >
-                <X className="w-4 h-4" />
-              </Button>
+              
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between mb-1">
+                  <p className="font-medium text-sm flex items-center gap-2 truncate">
+                    <FileText className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{fileName}</span>
+                  </p>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={clearFile}
+                    className="h-6 w-6 text-muted-foreground hover:text-foreground shrink-0 -mt-1 -mr-2"
+                  >
+                    <X className="w-4 h-4" />
+                  </Button>
+                </div>
+                
+                {error ? (
+                  <div className="space-y-3 mt-3">
+                    <p className="text-sm text-destructive font-medium">{error}</p>
+                    <div className="text-xs text-muted-foreground bg-background/50 p-3 rounded-lg border border-border/50 space-y-1">
+                      <p className="font-medium mb-2">Troubleshooting tips:</p>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>Ensure the PDF is not password protected</li>
+                        <li>Check if it's a scanned document (image-only)</li>
+                        <li>Try saving as a standard PDF/A format</li>
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-accent">Text extracted successfully</p>
+                )}
+              </div>
             </div>
+            
+            {showFallback && (
+              <motion.div 
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                className="mt-4 pt-4 border-t border-border/50"
+              >
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Fallback: Paste your resume text</p>
+                  <Textarea 
+                    placeholder="Paste the plain text content of your resume here..."
+                    className="min-h-[150px] font-mono text-sm resize-y bg-background/50"
+                    value={manualText}
+                    onChange={(e) => setManualText(e.target.value)}
+                  />
+                  <div className="flex justify-end">
+                    <Button onClick={handleManualSubmit} disabled={manualText.length < 50}>
+                      Analyze Pasted Text
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

@@ -1,22 +1,21 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import workerSrc from 'pdfjs-dist/build/pdf.worker.mjs?url';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+import * as pdfParse from 'pdf-parse';
 
 export async function extractTextFromPDF(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  
-  let fullText = '';
-  
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const page = await pdf.getPage(i);
-    const textContent = await page.getTextContent();
-    const pageText = textContent.items
-      .map((item: any) => item.str)
-      .join(' ');
-    fullText += pageText + '\n';
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    
+    // @ts-ignore - Handle different import resolution strategies
+    const parser = pdfParse.default || pdfParse;
+    const data = await parser(buffer);
+    
+    if (!data || !data.text) {
+      throw new Error('Could not extract text. The PDF might be scanned or image-based.');
+    }
+    
+    return data.text.trim();
+  } catch (error: any) {
+    console.error('PDF parsing error in lib:', error);
+    throw new Error(error.message || 'Failed to read PDF file format.');
   }
-  
-  return fullText.trim();
 }
