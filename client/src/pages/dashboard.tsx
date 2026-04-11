@@ -21,6 +21,11 @@ import {
   PieChart,
   Pie,
   Cell,
+  Radar,
+  RadarChart,
+  PolarGrid,
+  PolarAngleAxis,
+  PolarRadiusAxis,
 } from 'recharts';
 
 const sampleResume = `John Doe
@@ -87,6 +92,35 @@ export default function Dashboard() {
     { name: 'Detected', value: analysis.detectedSkills.length, fill: 'hsl(172, 66%, 50%)' },
     { name: 'Missing', value: analysis.missingSkills.length, fill: 'hsl(0, 84%, 60%)' },
   ] : [];
+
+  const radarData = analysis ? [
+    ...analysis.detectedSkills.map(s => ({
+      skill: s.name,
+      current: s.level,
+      target: roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || roleRequirements[selectedRole]?.nice.find(r => r.name === s.name)?.level || 100,
+      fullMark: 100,
+    })),
+    ...analysis.missingSkills.map(s => ({
+      skill: s.name,
+      current: 0,
+      target: s.level,
+      fullMark: 100,
+    }))
+  ].slice(0, 6) : []; // Limit to 6 for better radar chart visibility
+
+  const getSkillColor = (level: number, target: number) => {
+    const percentage = (level / target) * 100;
+    if (percentage >= 70) return 'bg-green-500';
+    if (percentage >= 40) return 'bg-yellow-500';
+    return 'bg-red-500';
+  };
+
+  const getSkillTextColor = (level: number, target: number) => {
+    const percentage = (level / target) * 100;
+    if (percentage >= 70) return 'text-green-500';
+    if (percentage >= 40) return 'text-yellow-500';
+    return 'text-red-500';
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -313,15 +347,46 @@ export default function Dashboard() {
               </div>
 
               <div className="grid lg:grid-cols-3 gap-6 mb-8">
-                <Card className="glass-strong border-border/30 col-span-1">
+                <Card className="glass-strong border-border/30 col-span-1 lg:col-span-2">
+                  <CardHeader>
+                    <CardTitle className="font-display">Skill Match Analysis</CardTitle>
+                  </CardHeader>
                   <CardContent className="pt-6">
-                    <div className="h-48 relative">
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
+                          <PolarGrid stroke="hsl(var(--border))" />
+                          <PolarAngleAxis dataKey="skill" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
+                          <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+                          <Radar
+                            name="Target Role"
+                            dataKey="target"
+                            stroke="hsl(var(--primary))"
+                            fill="hsl(var(--primary))"
+                            fillOpacity={0.1}
+                          />
+                          <Radar
+                            name="Your Skills"
+                            dataKey="current"
+                            stroke="hsl(var(--accent))"
+                            fill="hsl(var(--accent))"
+                            fillOpacity={0.5}
+                          />
+                        </RadarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="glass-strong border-border/30 col-span-1">
+                  <CardContent className="pt-6 h-full flex flex-col justify-center">
+                    <div className="h-48 relative mb-4">
                       <ResponsiveContainer width="100%" height="100%">
                         <RadialBarChart
                           cx="50%"
                           cy="50%"
-                          innerRadius="60%"
-                          outerRadius="90%"
+                          innerRadius="70%"
+                          outerRadius="100%"
                           data={matchData}
                           startAngle={90}
                           endAngle={-270}
@@ -340,7 +405,7 @@ export default function Dashboard() {
                         <span className="text-sm text-muted-foreground">Match</span>
                       </div>
                     </div>
-                    <div className="text-center mt-4">
+                    <div className="text-center">
                       <h3 className="font-display font-semibold">Overall Match</h3>
                       <p className="text-sm text-muted-foreground">
                         {analysis && analysis.matchPercentage >= 80 
@@ -352,79 +417,93 @@ export default function Dashboard() {
                     </div>
                   </CardContent>
                 </Card>
+              </div>
 
+              <div className="grid lg:grid-cols-3 gap-6 mb-8">
                 <Card className="glass-strong border-border/30">
-                  <CardContent className="pt-6">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center">
-                        <CheckCircle2 className="w-5 h-5 text-accent" />
-                      </div>
-                      <div>
-                        <h3 className="font-display font-semibold">Detected Skills</h3>
-                        <p className="text-sm text-muted-foreground">{analysis?.detectedSkills.length} skills found</p>
-                      </div>
-                    </div>
-                    <div className="h-32 mb-4">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <Pie
-                            data={skillDistribution}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={35}
-                            outerRadius={55}
-                            paddingAngle={5}
-                            dataKey="value"
-                          >
-                            {skillDistribution.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={entry.fill} />
-                            ))}
-                          </Pie>
-                        </PieChart>
-                      </ResponsiveContainer>
-                    </div>
-                    <div className="flex justify-center gap-6 text-sm">
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-accent" />
-                        <span>Detected</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full bg-destructive" />
-                        <span>Missing</span>
-                      </div>
+                  <CardHeader>
+                    <CardTitle className="font-display flex items-center gap-2 text-green-500">
+                      <TrendingUp className="w-5 h-5" />
+                      Your Strengths
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {analysis?.detectedSkills.filter(s => (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100 >= 70).map(skill => (
+                        <div key={skill.name} className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">{skill.name}</span>
+                            <span className="text-green-500">{skill.level}%</span>
+                          </div>
+                          <Progress value={skill.level} className="h-2 bg-secondary [&>div]:bg-green-500" />
+                        </div>
+                      ))}
+                      {analysis?.detectedSkills.filter(s => (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100 >= 70).length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-4">No significant strengths identified yet.</p>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
 
                 <Card className="glass-strong border-border/30">
-                  <CardContent className="pt-6">
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center">
-                        <TrendingUp className="w-5 h-5 text-primary" />
-                      </div>
-                      <div>
-                        <h3 className="font-display font-semibold">Strength Areas</h3>
-                        <p className="text-sm text-muted-foreground">{analysis?.strengthAreas.length} areas identified</p>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      {analysis?.strengthAreas.slice(0, 3).map((strength, i) => (
-                        <div key={i} className="p-3 rounded-lg bg-secondary/30">
-                          <div className="font-medium text-sm mb-1">{strength.name}</div>
-                          <div className="text-xs text-muted-foreground">{strength.description}</div>
+                  <CardHeader>
+                    <CardTitle className="font-display flex items-center gap-2 text-yellow-500">
+                      <BookOpen className="w-5 h-5" />
+                      Skills to Improve
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {analysis?.detectedSkills.filter(s => {
+                        const pct = (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100;
+                        return pct >= 40 && pct < 70;
+                      }).map(skill => (
+                        <div key={skill.name} className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">{skill.name}</span>
+                            <span className="text-yellow-500">{skill.level}%</span>
+                          </div>
+                          <Progress value={skill.level} className="h-2 bg-secondary [&>div]:bg-yellow-500" />
                         </div>
                       ))}
-                      {analysis?.strengthAreas.length === 0 && (
-                        <div className="p-3 rounded-lg bg-secondary/30 text-center text-muted-foreground text-sm">
-                          Build more skills to identify strengths
+                      {analysis?.detectedSkills.filter(s => {
+                        const pct = (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100;
+                        return pct >= 40 && pct < 70;
+                      }).length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-4">No partial skills identified.</p>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="glass-strong border-border/30">
+                  <CardHeader>
+                    <CardTitle className="font-display flex items-center gap-2 text-red-500">
+                      <AlertCircle className="w-5 h-5" />
+                      Critical Gaps
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      {analysis?.missingSkills.map(skill => (
+                        <div key={skill.name} className="space-y-2">
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">{skill.name}</span>
+                            <span className="text-muted-foreground">Target: {skill.level}%</span>
+                          </div>
+                          <Progress value={0} className="h-2 bg-secondary [&>div]:bg-red-500" />
+                          <p className="text-xs text-red-400 mt-1">Est. time: ~{Math.ceil(skill.level / 20)} weeks</p>
                         </div>
+                      ))}
+                      {analysis?.missingSkills.length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-4">No critical gaps! You have all required skills.</p>
                       )}
                     </div>
                   </CardContent>
                 </Card>
               </div>
 
-              <Tabs defaultValue="skills" className="space-y-6">
+              <Tabs defaultValue="roadmap" className="space-y-6">
                 <TabsList className="glass-strong p-1">
                   <TabsTrigger value="skills" data-testid="tab-skills">Skills Breakdown</TabsTrigger>
                   <TabsTrigger value="missing" data-testid="tab-missing">Missing Skills</TabsTrigger>
@@ -451,13 +530,14 @@ export default function Dashboard() {
                           >
                             <div className="flex justify-between mb-2">
                               <span className="font-medium">{skill.name}</span>
-                              <span className={`text-sm ${skill.level >= 70 ? 'text-accent' : 'text-primary'}`}>
+                              <span className={`text-sm ${getSkillTextColor(skill.level, roleRequirements[selectedRole]?.required.find(r => r.name === skill.name)?.level || roleRequirements[selectedRole]?.nice.find(r => r.name === skill.name)?.level || 100)}`}>
                                 {skill.level}%
                               </span>
                             </div>
                             <Progress 
                               value={skill.level} 
                               className="h-2 bg-secondary"
+                              indicatorClassName={getSkillColor(skill.level, roleRequirements[selectedRole]?.required.find(r => r.name === skill.name)?.level || roleRequirements[selectedRole]?.nice.find(r => r.name === skill.name)?.level || 100)}
                             />
                             <span className="text-xs text-muted-foreground mt-1 block">{skill.category}</span>
                           </motion.div>
