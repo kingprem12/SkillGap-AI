@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/lib/auth-context';
 import { analyzeResume, jobRoles, type AnalysisResult } from '@/lib/skill-analyzer';
 import { analyzeATS, type ATSAnalysisResult } from '@/lib/ats-analyzer';
+import { fetchMarketInsights, type MarketInsights } from '@/lib/job-market';
 import PDFUpload from '@/components/pdf-upload';
 import {
   Accordion,
@@ -36,8 +37,16 @@ import {
   PolarGrid,
   PolarAngleAxis,
   PolarRadiusAxis,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  BarChart,
+  Bar,
 } from 'recharts';
-import { Award, DollarSign } from 'lucide-react';
+import { Award, DollarSign, MapPin, Building, Globe, TrendingDown, Minus } from 'lucide-react';
 
 const getResourceIcon = (type: string) => {
   switch (type) {
@@ -84,6 +93,7 @@ export default function Dashboard() {
   const [selectedRole, setSelectedRole] = useState('');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [atsAnalysis, setAtsAnalysis] = useState<ATSAnalysisResult | null>(null);
+  const [marketInsights, setMarketInsights] = useState<MarketInsights | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [step, setStep] = useState<'input' | 'results'>('input');
   const [inputMode, setInputMode] = useState<'upload' | 'paste'>('upload');
@@ -114,8 +124,11 @@ export default function Dashboard() {
     
     const result = analyzeResume(resumeText, selectedRole);
     const atsResult = analyzeATS(resumeText, selectedRole);
+    const marketResult = await fetchMarketInsights(selectedRole);
+    
     setAnalysis(result);
     setAtsAnalysis(atsResult);
+    setMarketInsights(marketResult);
     setIsAnalyzing(false);
     setStep('results');
   };
@@ -133,6 +146,7 @@ export default function Dashboard() {
     setStep('input');
     setAnalysis(null);
     setAtsAnalysis(null);
+    setMarketInsights(null);
   };
 
   const matchData = analysis ? [
@@ -557,6 +571,7 @@ export default function Dashboard() {
               <Tabs defaultValue="overview" className="space-y-6">
                 <TabsList className="glass-strong p-1 flex overflow-x-auto whitespace-nowrap scrollbar-hide">
                   <TabsTrigger value="overview" data-testid="tab-overview" className="shrink-0">Overview</TabsTrigger>
+                  <TabsTrigger value="market" data-testid="tab-market" className="shrink-0">Market Insights</TabsTrigger>
                   <TabsTrigger value="ats" data-testid="tab-ats" className="shrink-0">ATS Analysis</TabsTrigger>
                   <TabsTrigger value="skills" data-testid="tab-skills" className="shrink-0">Skills Breakdown</TabsTrigger>
                   <TabsTrigger value="missing" data-testid="tab-missing" className="shrink-0">Missing Skills</TabsTrigger>
@@ -720,6 +735,207 @@ export default function Dashboard() {
                       </CardContent>
                     </Card>
                   </div>
+                </TabsContent>
+
+                <TabsContent value="market">
+                  {marketInsights && (
+                    <div className="space-y-6 mb-8">
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <Card className="glass-strong border-border/30">
+                          <CardContent className="p-6 flex items-center gap-4">
+                            <div className="p-3 bg-primary/20 rounded-xl text-primary">
+                              <Target className="w-6 h-6" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Active Postings</p>
+                              <h4 className="text-2xl font-display font-bold">
+                                {marketInsights.activePostings.toLocaleString()}
+                              </h4>
+                            </div>
+                          </CardContent>
+                        </Card>
+                        
+                        <Card className="glass-strong border-border/30">
+                          <CardContent className="p-6 flex items-center gap-4">
+                            <div className="p-3 bg-green-500/20 rounded-xl text-green-500">
+                              <DollarSign className="w-6 h-6" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Median Salary</p>
+                              <h4 className="text-2xl font-display font-bold">
+                                ${marketInsights.salary.p50.toLocaleString()}
+                              </h4>
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card className="glass-strong border-border/30">
+                          <CardContent className="p-6 flex items-center gap-4">
+                            <div className="p-3 bg-blue-500/20 rounded-xl text-blue-500">
+                              <Globe className="w-6 h-6" />
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Remote Roles</p>
+                              <h4 className="text-2xl font-display font-bold">
+                                {marketInsights.remotePercentage}%
+                              </h4>
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card className="glass-strong border-border/30">
+                          <CardContent className="p-6 flex items-center gap-4">
+                            <div className="p-3 bg-accent/20 rounded-xl text-accent">
+                              {marketInsights.outlook === 'Growing' ? <TrendingUp className="w-6 h-6" /> : 
+                               marketInsights.outlook === 'Stable' ? <Minus className="w-6 h-6" /> : 
+                               <TrendingDown className="w-6 h-6" />}
+                            </div>
+                            <div>
+                              <p className="text-sm text-muted-foreground">Market Outlook</p>
+                              <h4 className="text-2xl font-display font-bold">
+                                {marketInsights.outlook}
+                              </h4>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      <div className="grid lg:grid-cols-3 gap-6">
+                        <Card className="glass-strong border-border/30 lg:col-span-2">
+                          <CardHeader>
+                            <CardTitle className="font-display">Demand Trend (Past 6 Months)</CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="h-72">
+                              <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={marketInsights.trendData}>
+                                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                                  <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `${val / 1000}k`} />
+                                  <Tooltip 
+                                    contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }}
+                                    formatter={(value: number) => [value.toLocaleString(), 'Postings']}
+                                  />
+                                  <Line 
+                                    type="monotone" 
+                                    dataKey="postings" 
+                                    stroke="hsl(var(--primary))" 
+                                    strokeWidth={3}
+                                    dot={{ fill: 'hsl(var(--primary))', strokeWidth: 2 }}
+                                    activeDot={{ r: 6, fill: 'hsl(var(--accent))', strokeWidth: 0 }}
+                                  />
+                                </LineChart>
+                              </ResponsiveContainer>
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card className="glass-strong border-border/30">
+                          <CardHeader>
+                            <CardTitle className="font-display">Salary Range</CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-6">
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Entry Level (25th)</span>
+                                <span className="font-medium">${marketInsights.salary.p25.toLocaleString()}</span>
+                              </div>
+                              <Progress value={25} className="h-2 bg-secondary" indicatorClassName="bg-blue-500" />
+                            </div>
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground font-medium">Median (50th)</span>
+                                <span className="font-bold text-green-500">${marketInsights.salary.p50.toLocaleString()}</span>
+                              </div>
+                              <Progress value={50} className="h-2 bg-secondary" indicatorClassName="bg-green-500" />
+                            </div>
+                            <div className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Senior (75th)</span>
+                                <span className="font-medium">${marketInsights.salary.p75.toLocaleString()}</span>
+                              </div>
+                              <Progress value={75} className="h-2 bg-secondary" indicatorClassName="bg-purple-500" />
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      <div className="grid lg:grid-cols-2 gap-6">
+                        <Card className="glass-strong border-border/30">
+                          <CardHeader>
+                            <CardTitle className="font-display flex items-center gap-2">
+                              <Building className="w-5 h-5 text-accent" />
+                              Top Hiring Companies
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-4">
+                              {marketInsights.topCompanies.map((company, i) => (
+                                <div key={i} className="flex items-center justify-between">
+                                  <span className="font-medium text-sm">{company.name}</span>
+                                  <div className="flex items-center gap-3">
+                                    <Progress value={(company.count / marketInsights.topCompanies[0].count) * 100} className="w-24 h-1.5 bg-secondary" />
+                                    <span className="text-xs text-muted-foreground w-12 text-right">{company.count} jobs</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+
+                        <Card className="glass-strong border-border/30">
+                          <CardHeader>
+                            <CardTitle className="font-display flex items-center gap-2">
+                              <MapPin className="w-5 h-5 text-accent" />
+                              Top Locations
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-4">
+                              {marketInsights.topCities.map((city, i) => (
+                                <div key={i} className="flex items-center justify-between">
+                                  <span className="font-medium text-sm">{city.name}</span>
+                                  <div className="flex items-center gap-3">
+                                    <Progress value={(city.count / marketInsights.topCities[0].count) * 100} className="w-24 h-1.5 bg-secondary" />
+                                    <span className="text-xs text-muted-foreground w-12 text-right">{city.count} jobs</span>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </div>
+
+                      <Card className="glass-strong border-border/30">
+                        <CardHeader>
+                          <CardTitle className="font-display flex items-center gap-2">
+                            <Award className="w-5 h-5 text-accent" />
+                            Most Demanded Skills
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="h-64 mt-4">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={marketInsights.skillDemand} layout="vertical" margin={{ left: 40, right: 20 }}>
+                                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={true} vertical={false} />
+                                <XAxis type="number" hide />
+                                <YAxis dataKey="name" type="category" stroke="hsl(var(--foreground))" fontSize={12} tickLine={false} axisLine={false} width={100} />
+                                <Tooltip 
+                                  contentStyle={{ backgroundColor: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: '8px' }}
+                                  cursor={{ fill: 'hsl(var(--secondary))' }}
+                                />
+                                <Bar dataKey="frequency" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]}>
+                                  {marketInsights.skillDemand.map((entry, index) => (
+                                    <Cell key={`cell-${index}`} fill={`hsl(var(--primary) / ${0.5 + (index * 0.1)})`} />
+                                  ))}
+                                </Bar>
+                              </BarChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  )}
                 </TabsContent>
 
                 <TabsContent value="ats">
