@@ -14,6 +14,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/lib/auth-context';
 import { analyzeResume, jobRoles, type AnalysisResult } from '@/lib/skill-analyzer';
+import { analyzeATS, type ATSAnalysisResult } from '@/lib/ats-analyzer';
 import PDFUpload from '@/components/pdf-upload';
 import {
   Accordion,
@@ -82,6 +83,7 @@ export default function Dashboard() {
   const [resumeText, setResumeText] = useState('');
   const [selectedRole, setSelectedRole] = useState('');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [atsAnalysis, setAtsAnalysis] = useState<ATSAnalysisResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [step, setStep] = useState<'input' | 'results'>('input');
   const [inputMode, setInputMode] = useState<'upload' | 'paste'>('upload');
@@ -111,7 +113,9 @@ export default function Dashboard() {
     await new Promise(resolve => setTimeout(resolve, 1500));
     
     const result = analyzeResume(resumeText, selectedRole);
+    const atsResult = analyzeATS(resumeText, selectedRole);
     setAnalysis(result);
+    setAtsAnalysis(atsResult);
     setIsAnalyzing(false);
     setStep('results');
   };
@@ -128,6 +132,7 @@ export default function Dashboard() {
   const resetAnalysis = () => {
     setStep('input');
     setAnalysis(null);
+    setAtsAnalysis(null);
   };
 
   const matchData = analysis ? [
@@ -549,12 +554,332 @@ export default function Dashboard() {
                 </Card>
               </div>
 
-              <Tabs defaultValue="roadmap" className="space-y-6">
-                <TabsList className="glass-strong p-1">
-                  <TabsTrigger value="skills" data-testid="tab-skills">Skills Breakdown</TabsTrigger>
-                  <TabsTrigger value="missing" data-testid="tab-missing">Missing Skills</TabsTrigger>
-                  <TabsTrigger value="roadmap" data-testid="tab-roadmap">Learning Roadmap</TabsTrigger>
+              <Tabs defaultValue="overview" className="space-y-6">
+                <TabsList className="glass-strong p-1 flex overflow-x-auto whitespace-nowrap scrollbar-hide">
+                  <TabsTrigger value="overview" data-testid="tab-overview" className="shrink-0">Overview</TabsTrigger>
+                  <TabsTrigger value="ats" data-testid="tab-ats" className="shrink-0">ATS Analysis</TabsTrigger>
+                  <TabsTrigger value="skills" data-testid="tab-skills" className="shrink-0">Skills Breakdown</TabsTrigger>
+                  <TabsTrigger value="missing" data-testid="tab-missing" className="shrink-0">Missing Skills</TabsTrigger>
+                  <TabsTrigger value="roadmap" data-testid="tab-roadmap" className="shrink-0">Learning Roadmap</TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="overview">
+                  <div className="grid lg:grid-cols-3 gap-6 mb-8">
+                    <Card className="glass-strong border-border/30 col-span-1 lg:col-span-2">
+                      <CardHeader>
+                        <CardTitle className="font-display">Skill Match Analysis</CardTitle>
+                      </CardHeader>
+                      <CardContent className="pt-6">
+                        <div className="h-64">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
+                              <PolarGrid stroke="hsl(var(--border))" />
+                              <PolarAngleAxis dataKey="skill" tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
+                              <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+                              <Radar
+                                name="Target Role"
+                                dataKey="target"
+                                stroke="hsl(var(--primary))"
+                                fill="hsl(var(--primary))"
+                                fillOpacity={0.1}
+                              />
+                              <Radar
+                                name="Your Skills"
+                                dataKey="current"
+                                stroke="hsl(var(--accent))"
+                                fill="hsl(var(--accent))"
+                                fillOpacity={0.5}
+                              />
+                            </RadarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="glass-strong border-border/30 col-span-1">
+                      <CardContent className="pt-6 h-full flex flex-col justify-center">
+                        <div className="h-48 relative mb-4">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <RadialBarChart
+                              cx="50%"
+                              cy="50%"
+                              innerRadius="70%"
+                              outerRadius="100%"
+                              data={matchData}
+                              startAngle={90}
+                              endAngle={-270}
+                            >
+                              <RadialBar
+                                background={{ fill: 'hsl(217, 33%, 17%)' }}
+                                dataKey="value"
+                                cornerRadius={10}
+                              />
+                            </RadialBarChart>
+                          </ResponsiveContainer>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className="font-display text-4xl font-bold text-gradient" data-testid="text-match-percentage">
+                              {analysis?.matchPercentage}%
+                            </span>
+                            <span className="text-sm text-muted-foreground">Match</span>
+                          </div>
+                        </div>
+                        <div className="text-center">
+                          <h3 className="font-display font-semibold">Overall Match</h3>
+                          <p className="text-sm text-muted-foreground">
+                            {analysis && analysis.matchPercentage >= 80 
+                              ? 'Excellent match! You\'re well qualified.'
+                              : analysis && analysis.matchPercentage >= 60
+                              ? 'Good foundation with room to grow.'
+                              : 'Focus on key skills to improve your match.'}
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <div className="grid lg:grid-cols-3 gap-6 mb-8">
+                    <Card className="glass-strong border-border/30">
+                      <CardHeader>
+                        <CardTitle className="font-display flex items-center gap-2 text-green-500">
+                          <TrendingUp className="w-5 h-5" />
+                          Your Strengths
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-4">
+                          {analysis?.detectedSkills.filter(s => (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100 >= 70).map(skill => (
+                            <div key={skill.name} className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="font-medium">{skill.name}</span>
+                                <span className="text-green-500">{skill.level}%</span>
+                              </div>
+                              <Progress value={skill.level} className="h-2 bg-secondary" indicatorClassName="bg-green-500" />
+                            </div>
+                          ))}
+                          {analysis?.detectedSkills.filter(s => (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100 >= 70).length === 0 && (
+                            <p className="text-sm text-muted-foreground text-center py-4">No significant strengths identified yet.</p>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="glass-strong border-border/30">
+                      <CardHeader>
+                        <CardTitle className="font-display flex items-center gap-2 text-yellow-500">
+                          <BookOpen className="w-5 h-5" />
+                          Skills to Improve
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-4">
+                          {analysis?.detectedSkills.filter(s => {
+                            const pct = (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100;
+                            return pct >= 40 && pct < 70;
+                          }).map(skill => (
+                            <div key={skill.name} className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="font-medium">{skill.name}</span>
+                                <span className="text-yellow-500">{skill.level}%</span>
+                              </div>
+                              <Progress value={skill.level} className="h-2 bg-secondary" indicatorClassName="bg-yellow-500" />
+                            </div>
+                          ))}
+                          {analysis?.detectedSkills.filter(s => {
+                            const pct = (s.level / (roleRequirements[selectedRole]?.required.find(r => r.name === s.name)?.level || 100)) * 100;
+                            return pct >= 40 && pct < 70;
+                          }).length === 0 && (
+                            <p className="text-sm text-muted-foreground text-center py-4">No partial skills identified.</p>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="glass-strong border-border/30">
+                      <CardHeader>
+                        <CardTitle className="font-display flex items-center gap-2 text-red-500">
+                          <AlertCircle className="w-5 h-5" />
+                          Critical Gaps
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-4">
+                          {analysis?.missingSkills.map(skill => (
+                            <div key={skill.name} className="space-y-2">
+                              <div className="flex justify-between text-sm">
+                                <span className="font-medium">{skill.name}</span>
+                                <span className="text-muted-foreground">Target: {skill.level}%</span>
+                              </div>
+                              <Progress value={0} className="h-2 bg-secondary" indicatorClassName="bg-red-500" />
+                              <p className="text-xs text-red-400 mt-1">Est. time: ~{Math.ceil(skill.level / 20)} weeks</p>
+                            </div>
+                          ))}
+                          {analysis?.missingSkills.length === 0 && (
+                            <p className="text-sm text-muted-foreground text-center py-4">No critical gaps! You have all required skills.</p>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="ats">
+                  <div className="grid lg:grid-cols-3 gap-6 mb-8">
+                    <Card className="glass-strong border-border/30 col-span-1">
+                      <CardContent className="pt-6 h-full flex flex-col justify-center">
+                        <div className="h-48 relative mb-4">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <RadialBarChart
+                              cx="50%"
+                              cy="50%"
+                              innerRadius="70%"
+                              outerRadius="100%"
+                              data={[{ name: 'Score', value: atsAnalysis?.score || 0, fill: (atsAnalysis?.score || 0) >= 80 ? 'hsl(142, 71%, 45%)' : (atsAnalysis?.score || 0) >= 60 ? 'hsl(48, 96%, 53%)' : 'hsl(0, 84%, 60%)' }]}
+                              startAngle={90}
+                              endAngle={-270}
+                            >
+                              <RadialBar
+                                background={{ fill: 'hsl(217, 33%, 17%)' }}
+                                dataKey="value"
+                                cornerRadius={10}
+                              />
+                            </RadialBarChart>
+                          </ResponsiveContainer>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span className={`font-display text-5xl font-bold ${(atsAnalysis?.score || 0) >= 80 ? 'text-green-500' : (atsAnalysis?.score || 0) >= 60 ? 'text-yellow-500' : 'text-red-500'}`}>
+                              {atsAnalysis?.score}
+                            </span>
+                            <span className="text-sm text-muted-foreground">ATS Score</span>
+                          </div>
+                        </div>
+                        <div className="text-center space-y-2">
+                          <p className="text-sm font-medium">
+                            {(atsAnalysis?.score || 0) >= 80 ? 'Great! High chance of passing ATS.' :
+                             (atsAnalysis?.score || 0) >= 60 ? 'Needs improvement to pass reliably.' :
+                             'High risk of being rejected by ATS.'}
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="glass-strong border-border/30 col-span-1 lg:col-span-2">
+                      <CardHeader>
+                        <CardTitle className="font-display">Recommendations</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-6">
+                          <div>
+                            <h4 className="font-medium text-sm text-muted-foreground mb-3 uppercase tracking-wider flex items-center gap-2">
+                              <Target className="w-4 h-4 text-primary" /> Keywords to Add
+                            </h4>
+                            <div className="flex flex-wrap gap-2">
+                              {atsAnalysis?.recommendations.keywords.map((kw, i) => (
+                                <Badge key={i} variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20">{kw}</Badge>
+                              ))}
+                              {atsAnalysis?.recommendations.keywords.length === 0 && (
+                                <span className="text-sm text-green-500 flex items-center gap-2"><CheckCircle className="w-4 h-4" /> All key terms present!</span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div>
+                            <h4 className="font-medium text-sm text-muted-foreground mb-3 uppercase tracking-wider flex items-center gap-2">
+                              <FileText className="w-4 h-4 text-accent" /> Section Checks
+                            </h4>
+                            <div className="grid grid-cols-2 gap-3">
+                              {atsAnalysis?.sectionChecks.map((sec, i) => (
+                                <div key={i} className={`flex items-center gap-2 p-2 rounded-lg text-sm border ${sec.found ? 'bg-green-500/10 border-green-500/20 text-green-600' : 'bg-red-500/10 border-red-500/20 text-red-600'}`}>
+                                  {sec.found ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                                  {sec.section}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          {atsAnalysis?.recommendations.formatting.length ? (
+                            <div>
+                              <h4 className="font-medium text-sm text-muted-foreground mb-3 uppercase tracking-wider flex items-center gap-2">
+                                <AlertCircle className="w-4 h-4 text-yellow-500" /> Formatting Issues
+                              </h4>
+                              <ul className="space-y-2">
+                                {atsAnalysis.recommendations.formatting.map((issue, i) => (
+                                  <li key={i} className="flex items-start gap-2 text-sm p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-600">
+                                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                                    {issue}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  <div className="grid lg:grid-cols-2 gap-6">
+                    <Card className="glass-strong border-border/30">
+                      <CardHeader>
+                        <CardTitle className="font-display">Keyword Density Impact</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-6">
+                          <div>
+                            <p className="text-sm text-muted-foreground mb-4">Current Resume</p>
+                            <div className="flex flex-wrap gap-2">
+                              {atsAnalysis?.keywordDensity.before.map((item, i) => (
+                                <span 
+                                  key={i} 
+                                  className="px-2 py-1 rounded-md text-xs font-medium bg-secondary/50 text-muted-foreground"
+                                  style={{ opacity: Math.max(0.5, item.count / 3) }}
+                                >
+                                  {item.word} ({item.count})
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-primary mb-4">Optimized Version</p>
+                            <div className="flex flex-wrap gap-2">
+                              {atsAnalysis?.keywordDensity.after.map((item, i) => (
+                                <span 
+                                  key={i} 
+                                  className="px-2 py-1 rounded-md text-xs font-medium bg-primary/20 text-primary border border-primary/20"
+                                  style={{ opacity: Math.max(0.6, item.count / 4) }}
+                                >
+                                  {item.word} ({item.count})
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    <Card className="glass-strong border-border/30">
+                      <CardHeader>
+                        <CardTitle className="font-display flex items-center gap-2">
+                          <Sparkles className="w-5 h-5 text-accent" />
+                          AI-Optimized Bullets
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-4">
+                          {atsAnalysis?.optimizedBullets.map((bullet, i) => (
+                            <div key={i} className="p-4 rounded-xl bg-secondary/20 border border-border/50 space-y-3">
+                              <div>
+                                <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Original</p>
+                                <p className="text-sm line-through opacity-70">{bullet.original}</p>
+                              </div>
+                              <div className="pt-2 border-t border-border/50">
+                                <p className="text-[10px] uppercase tracking-wider text-accent mb-1 font-medium">Optimized</p>
+                                <p className="text-sm font-medium">{bullet.optimized}</p>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </TabsContent>
 
                 <TabsContent value="skills">
                   <Card className="glass-strong border-border/30">
