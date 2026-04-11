@@ -17,6 +17,7 @@ import { analyzeResume, jobRoles, type AnalysisResult } from '@/lib/skill-analyz
 import { analyzeATS, type ATSAnalysisResult } from '@/lib/ats-analyzer';
 import { fetchMarketInsights, type MarketInsights } from '@/lib/job-market';
 import PDFUpload from '@/components/pdf-upload';
+import InterviewPrep from '@/components/interview-prep';
 import {
   Accordion,
   AccordionContent,
@@ -572,6 +573,7 @@ export default function Dashboard() {
                 <TabsList className="glass-strong p-1 flex overflow-x-auto whitespace-nowrap scrollbar-hide">
                   <TabsTrigger value="overview" data-testid="tab-overview" className="shrink-0">Overview</TabsTrigger>
                   <TabsTrigger value="market" data-testid="tab-market" className="shrink-0">Market Insights</TabsTrigger>
+                  <TabsTrigger value="interview" data-testid="tab-interview" className="shrink-0">Interview Prep</TabsTrigger>
                   <TabsTrigger value="ats" data-testid="tab-ats" className="shrink-0">ATS Analysis</TabsTrigger>
                   <TabsTrigger value="skills" data-testid="tab-skills" className="shrink-0">Skills Breakdown</TabsTrigger>
                   <TabsTrigger value="missing" data-testid="tab-missing" className="shrink-0">Missing Skills</TabsTrigger>
@@ -936,6 +938,15 @@ export default function Dashboard() {
                       </Card>
                     </div>
                   )}
+                </TabsContent>
+
+                <TabsContent value="interview">
+                  <div className="mb-8">
+                    <InterviewPrep 
+                      role={selectedRole} 
+                      missingSkills={analysis?.missingSkills || []} 
+                    />
+                  </div>
                 </TabsContent>
 
                 <TabsContent value="ats">
