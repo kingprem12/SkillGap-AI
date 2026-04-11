@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth-context';
 import { analyzeResume, jobRoles, type AnalysisResult } from '@/lib/skill-analyzer';
 import { analyzeATS, type ATSAnalysisResult } from '@/lib/ats-analyzer';
 import { fetchMarketInsights, type MarketInsights } from '@/lib/job-market';
+import { importLinkedInProfile, profileToResumeText, type LinkedInProfile } from '@/lib/linkedin-import';
 import PDFUpload from '@/components/pdf-upload';
 import InterviewPrep from '@/components/interview-prep';
 import {
@@ -47,7 +48,7 @@ import {
   BarChart,
   Bar,
 } from 'recharts';
-import { Award, DollarSign, MapPin, Building, Globe, TrendingDown, Minus } from 'lucide-react';
+import { Award, DollarSign, MapPin, Building, Globe, TrendingDown, Minus, Linkedin } from 'lucide-react';
 
 const getResourceIcon = (type: string) => {
   switch (type) {
@@ -97,7 +98,10 @@ export default function Dashboard() {
   const [marketInsights, setMarketInsights] = useState<MarketInsights | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [step, setStep] = useState<'input' | 'results'>('input');
-  const [inputMode, setInputMode] = useState<'upload' | 'paste'>('upload');
+  const [inputMode, setInputMode] = useState<'upload' | 'paste' | 'linkedin'>('upload');
+  const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  const [linkedinError, setLinkedinError] = useState<string | null>(null);
 
   const [roadmapProgress, setRoadmapProgress] = useState<Record<string, boolean>>(() => {
     try {
@@ -272,6 +276,18 @@ export default function Dashboard() {
                           <Type className="w-3.5 h-3.5" />
                           Paste
                         </button>
+                        <button
+                          onClick={() => setInputMode('linkedin')}
+                          data-testid="button-mode-linkedin"
+                          className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 ${
+                            inputMode === 'linkedin' 
+                              ? 'bg-primary text-white' 
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          <Linkedin className="w-3.5 h-3.5" />
+                          LinkedIn
+                        </button>
                       </div>
                     </div>
                   </CardHeader>
@@ -332,6 +348,88 @@ export default function Dashboard() {
                           </span>
                         </div>
                       </>
+                    )}
+                    {inputMode === 'linkedin' && (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <label className="text-sm font-medium">LinkedIn Profile URL</label>
+                          <div className="flex gap-2">
+                            <Input 
+                              placeholder="https://linkedin.com/in/username" 
+                              value={linkedinUrl}
+                              onChange={(e) => setLinkedinUrl(e.target.value)}
+                              className="bg-secondary/30"
+                            />
+                            <Button 
+                              onClick={async () => {
+                                if (!linkedinUrl) {
+                                  setLinkedinError('Please enter a URL');
+                                  return;
+                                }
+                                setIsImporting(true);
+                                setLinkedinError(null);
+                                try {
+                                  const profile = await importLinkedInProfile(linkedinUrl);
+                                  const text = profileToResumeText(profile);
+                                  setResumeText(text);
+                                } catch (err: any) {
+                                  setLinkedinError(err.message);
+                                } finally {
+                                  setIsImporting(false);
+                                }
+                              }}
+                              disabled={isImporting || !linkedinUrl}
+                            >
+                              {isImporting ? <span className="animate-spin mr-2">⟳</span> : <Linkedin className="w-4 h-4 mr-2" />}
+                              Import
+                            </Button>
+                          </div>
+                          {linkedinError && (
+                            <p className="text-sm text-destructive mt-2 flex items-center gap-1.5">
+                              <AlertCircle className="w-4 h-4" /> {linkedinError}
+                            </p>
+                          )}
+                        </div>
+
+                        {resumeText && !isImporting && !linkedinError && (
+                          <motion.div 
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="p-4 rounded-xl bg-accent/5 border border-accent/20 space-y-3"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm font-medium text-accent flex items-center gap-2">
+                                <CheckCircle2 className="w-4 h-4" />
+                                Profile Imported Successfully
+                              </span>
+                              <Badge variant="outline" className="bg-accent/10 text-accent border-accent/20">
+                                Ready for Analysis
+                              </Badge>
+                            </div>
+                            <p className="text-xs text-muted-foreground line-clamp-3">
+                              {resumeText.substring(0, 200)}...
+                            </p>
+                            <Button 
+                              variant="ghost" 
+                              size="sm" 
+                              onClick={() => {
+                                setResumeText('');
+                                setLinkedinUrl('');
+                              }}
+                              className="w-full text-xs"
+                            >
+                              Clear and try another profile
+                            </Button>
+                          </motion.div>
+                        )}
+
+                        <div className="p-4 rounded-lg bg-secondary/30 text-xs text-muted-foreground space-y-2">
+                          <p className="font-medium text-foreground flex items-center gap-1.5">
+                            <Lock className="w-3.5 h-3.5" /> Privacy Note
+                          </p>
+                          <p>Your LinkedIn data is only used for this analysis session and is not stored permanently on our servers.</p>
+                        </div>
+                      </div>
                     )}
                   </CardContent>
                 </Card>
